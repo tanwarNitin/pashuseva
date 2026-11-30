@@ -1,9 +1,9 @@
 
 "use server";
 
-import { 
-  createServiceRequest, 
-  acceptServiceRequest, 
+import {
+  createServiceRequest,
+  acceptServiceRequest,
   declineServiceRequest,
   startServiceRequest,
   markServiceRequestDone,
@@ -22,22 +22,65 @@ import { headers } from "next/headers";
 import { isAppError } from "@/lib/errors";
 
 // Validation schemas
-const createRequestSchema = z.object({
-  farmerId: z.string().uuid(),
-  animalId: z.string().uuid().optional(),
-  kind: z.enum(["SOS", "ROUTINE"]),
-  serviceCode: z.string().min(1),
-  conditionSummary: z.string().min(10).max(1000),
-  latitude: z.string(),
-  longitude: z.string(),
-  locationSource: z.string().default("GPS"),
-  locationAccuracyM: z.string().optional(),
-  locationDescription: z.string().optional(),
-  scheduledFor: z.string().optional(),
-  expiresAt: z.string(),
-  clientRequestId: z.string(),
-  idempotencyPayloadHash: z.string(),
-});
+export const validAnimalTypes = ["cow", "buffalo", "goat", "sheep", "other"] as const;
+export type AnimalType = (typeof validAnimalTypes)[number];
+
+export const validProblems = [
+  "calving",
+  "injury",
+  "fever",
+  "bloat",
+  "not_eating",
+  "milk_stopped",
+  "other",
+] as const;
+export type ProblemType = (typeof validProblems)[number];
+
+export const createRequestSchema = z
+  .object({
+    farmerId: z.string().uuid(),
+    animalId: z.string().uuid().optional(),
+    animalType: z.enum(validAnimalTypes).optional(),
+    problem: z.enum(validProblems).optional(),
+    kind: z.enum(["SOS", "ROUTINE"]),
+    serviceCode: z.string().min(1),
+    conditionSummary: z.string().max(1000).optional(),
+    latitude: z.string(),
+    longitude: z.string(),
+    locationSource: z.string().default("GPS"),
+    locationAccuracyM: z.string().optional(),
+    locationDescription: z.string().optional(),
+    scheduledFor: z.string().optional(),
+    expiresAt: z.string(),
+    clientRequestId: z.string(),
+    idempotencyPayloadHash: z.string(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.kind === "SOS") {
+      if (!data.animalType) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Animal type is required for SOS requests",
+          path: ["animalType"],
+        });
+      }
+      if (!data.problem) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Problem is required for SOS requests",
+          path: ["problem"],
+        });
+      }
+    } else {
+      if (!data.conditionSummary || data.conditionSummary.trim().length < 10) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Condition summary must be at least 10 characters",
+          path: ["conditionSummary"],
+        });
+      }
+    }
+  });
 
 export type CreateRequestInput = z.infer<typeof createRequestSchema>;
 
@@ -49,12 +92,25 @@ export async function createRequestAction(
 ): Promise<ActionResult<{ requestId: string }>> {
   try {
     // Parse and validate input
+    const rawKind = formData.get("kind");
+    const rawAnimalType = formData.get("animalType") || undefined;
+    const rawProblem = formData.get("problem") || undefined;
+    let rawConditionSummary = formData.get("conditionSummary") as string | null;
+
+    if (rawKind === "SOS" && (!rawConditionSummary || rawConditionSummary.trim().length === 0)) {
+      if (rawAnimalType && rawProblem) {
+        rawConditionSummary = `${rawAnimalType} - ${rawProblem}`;
+      }
+    }
+
     const input = createRequestSchema.parse({
       farmerId: formData.get("farmerId"),
       animalId: formData.get("animalId") || undefined,
-      kind: formData.get("kind"),
+      animalType: rawAnimalType,
+      problem: rawProblem,
+      kind: rawKind,
       serviceCode: formData.get("serviceCode"),
-      conditionSummary: formData.get("conditionSummary"),
+      conditionSummary: rawConditionSummary || undefined,
       latitude: formData.get("latitude"),
       longitude: formData.get("longitude"),
       locationSource: formData.get("locationSource") || "GPS",
@@ -76,13 +132,20 @@ export async function createRequestAction(
     }
 
     // Create the service request
+    const conditionSummary =
+      input.conditionSummary && input.conditionSummary.trim().length > 0
+        ? input.conditionSummary
+        : `${input.animalType} - ${input.problem}`;
+
     const request = await createServiceRequest(
       {
         farmerId: input.farmerId,
         animalId: input.animalId,
+        animalType: input.animalType,
+        problem: input.problem,
         kind: input.kind,
         serviceCode: input.serviceCode,
-        conditionSummary: input.conditionSummary,
+        conditionSummary,
         latitude: input.latitude,
         longitude: input.longitude,
         locationSource: input.locationSource,

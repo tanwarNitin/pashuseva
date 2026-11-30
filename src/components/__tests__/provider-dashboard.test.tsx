@@ -46,6 +46,8 @@ const mockRequests = [
     requestType: "SOS",
     kind: "SOS",
     serviceCode: "CONSULTATION",
+    animalType: "cow",
+    problem: "fever",
     latitude: "28.6139",
     longitude: "77.2090",
     preferredContactMethod: "WHATSAPP",
@@ -115,14 +117,47 @@ describe("ProviderDashboardClient", () => {
     });
   });
 
-  it("renders incoming requests", async () => {
+  it("renders incoming requests with animal and problem before accept", async () => {
     render(<ProviderDashboardClient dict={dict} />);
 
     await waitFor(() => {
+      expect(screen.getByText("Cow — Fever")).toBeTruthy();
       expect(screen.getByText("Emergency case")).toBeTruthy();
       expect(screen.getByText("Routine checkup")).toBeTruthy();
       expect(screen.getByText("John Farmer")).toBeTruthy();
       expect(screen.getByText("Jane Farmer")).toBeTruthy();
+    });
+  });
+
+  it("renders other line for requests with problem=other", async () => {
+    const mockRequestsWithOther = [
+      {
+        ...mockRequests[0],
+        animalType: "cow",
+        problem: "other",
+      },
+    ];
+
+    (global.fetch as any).mockImplementation((url: string) => {
+      if (url.includes("/api/provider/profile")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(mockProvider),
+        });
+      }
+      if (url.includes("/api/provider/requests")) {
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(mockRequestsWithOther),
+        });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    });
+
+    render(<ProviderDashboardClient dict={dict} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Cow — Other — call the farmer to ask")).toBeTruthy();
     });
   });
 

@@ -10,6 +10,8 @@ import { discoverNearbyProviders } from "@/services/discovery.service";
 export type CreateRequestInput = {
   farmerId: string;
   animalId?: string;
+  animalType?: string | null;
+  problem?: string | null;
   kind: "SOS" | "ROUTINE";
   serviceCode: string;
   conditionSummary: string;
@@ -27,6 +29,8 @@ export type CreateRequestInput = {
 export type RequestWithDetails = {
   id: string;
   animalId: string | null;
+  animalType?: string | null;
+  problem?: string | null;
   farmerId: string;
   kind: "SOS" | "ROUTINE";
   serviceCode: string;
@@ -90,6 +94,8 @@ export async function createServiceRequest(
     .values({
       farmerId: input.farmerId,
       animalId: input.animalId,
+      animalType: input.animalType || null,
+      problem: input.problem || null,
       kind: input.kind,
       serviceCode: input.serviceCode,
       conditionSummary: input.conditionSummary,
@@ -191,6 +197,8 @@ export async function getFarmerRequests(
     .select({
       id: serviceRequests.id,
       animalId: serviceRequests.animalId,
+      animalType: serviceRequests.animalType,
+      problem: serviceRequests.problem,
       farmerId: serviceRequests.farmerId,
       kind: serviceRequests.kind,
       serviceCode: serviceRequests.serviceCode,
@@ -218,6 +226,8 @@ export async function getFarmerRequests(
   return requests.map((request) => ({
     id: request.id,
     animalId: request.animalId,
+    animalType: request.animalType,
+    problem: request.problem,
     farmerId: request.farmerId,
     kind: request.kind as "SOS" | "ROUTINE",
     serviceCode: request.serviceCode,
@@ -252,6 +262,8 @@ export async function getFarmerRequestDetails(
     .select({
       id: serviceRequests.id,
       animalId: serviceRequests.animalId,
+      animalType: serviceRequests.animalType,
+      problem: serviceRequests.problem,
       farmerId: serviceRequests.farmerId,
       kind: serviceRequests.kind,
       serviceCode: serviceRequests.serviceCode,
@@ -353,6 +365,8 @@ export async function getProviderRequests(
     .select({
       id: serviceRequests.id,
       animalId: serviceRequests.animalId,
+      animalType: serviceRequests.animalType,
+      problem: serviceRequests.problem,
       farmerId: serviceRequests.farmerId,
       kind: serviceRequests.kind,
       serviceCode: serviceRequests.serviceCode,
@@ -394,6 +408,8 @@ export async function getProviderRequests(
   return requests.map((request) => ({
     id: request.id,
     animalId: request.animalId,
+    animalType: request.animalType,
+    problem: request.problem,
     farmerId: request.farmerId,
     kind: request.kind as "SOS" | "ROUTINE",
     serviceCode: request.serviceCode,

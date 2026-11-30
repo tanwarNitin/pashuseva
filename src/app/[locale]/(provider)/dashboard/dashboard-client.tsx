@@ -74,6 +74,8 @@ interface ProviderProfile {
 interface ServiceRequest {
   id: string;
   animalId: string | null;
+  animalType?: string | null;
+  problem?: string | null;
   farmerId: string;
   farmerName: string;
   farmerPhone: string;
@@ -91,6 +93,46 @@ interface ServiceRequest {
   scheduledFor?: string | null;
   createdAt: string;
   acceptedProviderId?: string | null;
+}
+
+export function formatSosEmergencySummary(
+  animalType: string | null | undefined,
+  problem: string | null | undefined,
+  dict: Dictionary
+): string | null {
+  if (!animalType && !problem) return null;
+
+  const otherCallFarmer = dict.sosQuick?.otherCallFarmer || "Other — call the farmer to ask";
+
+  if (animalType === "other" && problem === "other") {
+    return otherCallFarmer;
+  }
+
+  if (animalType && problem) {
+    if (problem === "other") {
+      const aName = (dict.sosQuick?.animals as any)?.[animalType] || animalType;
+      return `${aName} — ${otherCallFarmer}`;
+    }
+    if (animalType === "other") {
+      const pName = (dict.sosQuick?.problems as any)?.[problem] || problem;
+      return `${otherCallFarmer} — ${pName}`;
+    }
+    const aName = (dict.sosQuick?.animals as any)?.[animalType] || animalType;
+    const pName = (dict.sosQuick?.problems as any)?.[problem] || problem;
+    return `${aName} — ${pName}`;
+  }
+
+  if (animalType) {
+    if (animalType === "other") return otherCallFarmer;
+    return (dict.sosQuick?.animals as any)?.[animalType] || animalType;
+  }
+
+  if (problem) {
+    if (problem === "other") return otherCallFarmer;
+    return (dict.sosQuick?.problems as any)?.[problem] || problem;
+  }
+
+  return null;
 }
 
 interface ProviderDashboardClientProps {
@@ -749,9 +791,21 @@ export default function ProviderDashboardClient({
                       </div>
                     </div>
 
-                    <p className="text-base text-foreground bg-gray-50 p-3 rounded-md">
-                      {req.conditionSummary}
-                    </p>
+                    {/* SOS Quick-Tap Details: Animal + Problem (in vet's locale) */}
+                    {req.kind === 'SOS' && (req.animalType || req.problem) && (
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-900 font-bold text-base flex items-center gap-2.5">
+                        <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+                        <span data-testid="sos-animal-problem">
+                          {formatSosEmergencySummary(req.animalType, req.problem, dict)}
+                        </span>
+                      </div>
+                    )}
+
+                    {(!req.animalType && !req.problem) || (req.conditionSummary && req.conditionSummary !== `${req.animalType} - ${req.problem}`) ? (
+                      <p className="text-base text-foreground bg-gray-50 p-3 rounded-md">
+                        {req.conditionSummary}
+                      </p>
+                    ) : null}
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
                       <div className="flex items-center gap-2">
@@ -981,7 +1035,9 @@ export default function ProviderDashboardClient({
                       <CardContent className="p-4 flex items-center justify-between">
                          <div>
                             <span className="text-sm font-semibold text-gray-900">{req.farmerName}</span>
-                            <span className="text-xs text-gray-500 ml-2 block sm:inline">{req.conditionSummary}</span>
+                            <span className="text-xs text-gray-500 ml-2 block sm:inline">
+                              {formatSosEmergencySummary(req.animalType, req.problem, dict) || req.conditionSummary}
+                            </span>
                          </div>
                          <Badge variant="outline" className="bg-gray-100">✅ {dict.requestStatus.COMPLETED}</Badge>
                       </CardContent>

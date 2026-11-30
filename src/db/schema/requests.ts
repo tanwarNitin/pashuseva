@@ -14,6 +14,23 @@ import { users } from "./users";
 import { providerProfiles } from "./providers";
 
 /**
+ * Valid values for SOS quick-tap animal and problem selections
+ */
+export const validAnimalTypes = ["cow", "buffalo", "goat", "sheep", "other"] as const;
+export type AnimalType = (typeof validAnimalTypes)[number];
+
+export const validProblems = [
+  "calving",
+  "injury",
+  "fever",
+  "bloat",
+  "not_eating",
+  "milk_stopped",
+  "other",
+] as const;
+export type ProblemType = (typeof validProblems)[number];
+
+/**
  * Service requests table
  * Tracks service requests from farmers to providers
  */
@@ -29,6 +46,10 @@ export const serviceRequests = pgTable(
 
     // Optional animal reference
     animalId: uuid("animal_id"), // FK added when animals table exists
+
+    // Quick-tap emergency SOS fields
+    animalType: text("animal_type"), // cow, buffalo, goat, sheep, other
+    problem: text("problem"), // calving, injury, fever, bloat, not_eating, milk_stopped, other
 
     // Request type and service
     kind: text("kind").notNull(), // SOS, ROUTINE
