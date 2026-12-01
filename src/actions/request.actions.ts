@@ -20,69 +20,7 @@ import { success, error, type ActionResult } from "@/lib/result";
 import { z } from "zod";
 import { headers } from "next/headers";
 import { isAppError } from "@/lib/errors";
-
-// Validation schemas
-export const validAnimalTypes = ["cow", "buffalo", "goat", "sheep", "other"] as const;
-export type AnimalType = (typeof validAnimalTypes)[number];
-
-export const validProblems = [
-  "calving",
-  "injury",
-  "fever",
-  "bloat",
-  "not_eating",
-  "milk_stopped",
-  "other",
-] as const;
-export type ProblemType = (typeof validProblems)[number];
-
-export const createRequestSchema = z
-  .object({
-    farmerId: z.string().uuid(),
-    animalId: z.string().uuid().optional(),
-    animalType: z.enum(validAnimalTypes).optional(),
-    problem: z.enum(validProblems).optional(),
-    kind: z.enum(["SOS", "ROUTINE"]),
-    serviceCode: z.string().min(1),
-    conditionSummary: z.string().max(1000).optional(),
-    latitude: z.string(),
-    longitude: z.string(),
-    locationSource: z.string().default("GPS"),
-    locationAccuracyM: z.string().optional(),
-    locationDescription: z.string().optional(),
-    scheduledFor: z.string().optional(),
-    expiresAt: z.string(),
-    clientRequestId: z.string(),
-    idempotencyPayloadHash: z.string(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.kind === "SOS") {
-      if (!data.animalType) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Animal type is required for SOS requests",
-          path: ["animalType"],
-        });
-      }
-      if (!data.problem) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Problem is required for SOS requests",
-          path: ["problem"],
-        });
-      }
-    } else {
-      if (!data.conditionSummary || data.conditionSummary.trim().length < 10) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "Condition summary must be at least 10 characters",
-          path: ["conditionSummary"],
-        });
-      }
-    }
-  });
-
-export type CreateRequestInput = z.infer<typeof createRequestSchema>;
+import { createRequestSchema } from "@/lib/request-schema";
 
 /**
  * Create a new service request

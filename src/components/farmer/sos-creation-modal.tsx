@@ -16,7 +16,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { createRequestAction, type AnimalType, type ProblemType } from "@/actions/request.actions";
+import { createRequestAction } from "@/actions/request.actions";
+import { type AnimalType, type ProblemType } from "@/db/schema/requests";
 
 // Custom rural-friendly SVG icons for livestock
 function CowIcon({ className = "w-7 h-7" }: { className?: string }) {
